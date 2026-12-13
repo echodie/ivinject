@@ -51,6 +51,11 @@ internal class IviRootCommand : RootCommand
         Aliases = { "-i" },
         AllowMultipleArgumentsPerToken = true
     };
+
+    private readonly Option<bool> _injectIntoPlugInsOption = new("--plugins")
+    {
+        Description = "Insert load commands into PlugIns as well as the main executable"
+    };
     
     private readonly Option<FileInfo> _provisioningProfileOption = new("--profile")
     {
@@ -110,6 +115,7 @@ internal class IviRootCommand : RootCommand
         Options.Add(_compressionLevelOption);
         
         Options.Add(_itemsOption);
+        Options.Add(_injectIntoPlugInsOption);
         Options.Add(_provisioningProfileOption);
         Options.Add(_profileBundleIdOption);
         Options.Add(_codesignIdentityOption);
@@ -128,6 +134,7 @@ internal class IviRootCommand : RootCommand
                     _overwriteOutputOption,
                     _compressionLevelOption,
                     _itemsOption,
+                    _injectIntoPlugInsOption,
                     _provisioningProfileOption,
                     _profileBundleIdOption,
                     _codesignIdentityOption,

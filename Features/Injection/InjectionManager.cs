@@ -58,6 +58,16 @@ internal class InjectionManager(ILogger logger)
         return finalEntries.ToArray();
     }
 
+    private static IviMachOBinary GetBundleExecutable(string bundleDirectory)
+    {
+        var infoDictionaryPath = Path.Combine(bundleDirectory, "Info.plist");
+        var infoDictionary = (NSDictionary)PropertyListParser.Parse(infoDictionaryPath);
+
+        return new IviMachOBinary(
+            Path.Combine(bundleDirectory, infoDictionary.BundleExecutable())
+        );
+    }
+
     private void CopyEntries(IEnumerable<IviInjectionEntry> entries)
     {
         foreach (var entry in entries)
@@ -96,20 +106,14 @@ internal class InjectionManager(ILogger logger)
                 
                 CopyDirectory(entry.FullName, pathInBundle, true);
 
-                if (entry.Type is not IviInjectionEntryType.Bundle) {
-                    var infoDictionaryPath = Path.Combine(pathInBundle, "Info.plist");
-                    var infoDictionary = (NSDictionary)PropertyListParser.Parse(infoDictionaryPath);
-                    
+                if (entry.Type is not IviInjectionEntryType.Bundle)
                     _copiedBinaries.Add(
                         new IviCopiedBinary
                         {
-                            Binary = new IviMachOBinary(
-                                Path.Combine(pathInBundle, infoDictionary.BundleExecutable())
-                            ),
+                            Binary = GetBundleExecutable(pathInBundle),
                             Type = entry.Type
                         }
                     );
-                }
             }
             
             logger.LogInformation("{} {}", isReplaced ? "Replaced" : "Copied", entry.Name);
@@ -194,32 +198,43 @@ internal class InjectionManager(ILogger logger)
         }
     }
 
-    internal async Task InsertLoadCommandsAsync()
+    private IEnumerable<IviMachOBinary> GetPlugInExecutables()
     {
-        var mainBinary = _packageInfo.MainBinary;
+        var plugInsDirectory = _packageInfo.DirectoriesInfo.PlugInsDirectory;
+
+        return Directory.Exists(plugInsDirectory)
+            ? Directory.EnumerateDirectories(plugInsDirectory, "*.appex").Select(GetBundleExecutable)
+            : [];
+    }
+
+    internal async Task InsertLoadCommandsAsync(bool injectIntoPlugIns)
+    {
+        IviMachOBinary[] targetBinaries = injectIntoPlugIns
+            ? [_packageInfo.MainBinary, ..GetPlugInExecutables()]
+            : [_packageInfo.MainBinary];
 
         var copiedDependencies = (await _copiedBinaries.AllDependencies())
             .Where(dependency => dependency.StartsWith('@'));
 
-        var mainBinaryDependencies = await mainBinary.GetSharedLibraries();
-
-        var dependenciesToInsert = _copiedBinaries
+        var runPaths = _copiedBinaries
             .Where(binary => 
                 binary.Type is IviInjectionEntryType.DynamicLibrary or IviInjectionEntryType.Framework
             )
             .Where(binary => 
                 copiedDependencies.All(dependency => !dependency.Contains(binary.Name))
-            );
+            )
+            .Select(binary => binary.GetRunPath(_packageInfo.DirectoriesInfo))
+            .ToArray();
         
-        foreach (var dependency in dependenciesToInsert)
+        foreach (var binary in targetBinaries)
         {
-            var runPath = dependency.GetRunPath(_packageInfo.DirectoriesInfo);
+            var dependencies = await binary.GetSharedLibraries();
 
-            if (mainBinaryDependencies.Contains(runPath))
-                continue;
-
-            await mainBinary.InsertDependency(runPath);
-            logger.LogInformation("Inserted load command {} into {}", runPath, mainBinary.Name);
+            foreach (var runPath in runPaths.Except(dependencies))
+            {
+                await binary.InsertDependency(runPath);
+                logger.LogInformation("Inserted load command {} into {}", runPath, binary.Name);
+            }
         }
     }
 }

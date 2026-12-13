@@ -10,6 +10,7 @@ internal class IviParameters
     internal bool OverwriteOutput { get; init; }
     internal CompressionLevel CompressionLevel { get; init; }
     internal required IEnumerable<IviInjectionEntry> InjectionEntries { get; init; }
+    internal bool InjectIntoPlugIns { get; init; }
     internal IviSigningInfo? SigningInfo { get; init; }
     internal IviPackagingInfo? PackagingInfo { get; init; }
 }

@@ -70,7 +70,7 @@ internal class IviRootCommandProcessor
         }
     }
 
-    private async Task ProcessSigning(IviSigningInfo? signingInfo)
+    private async Task ProcessSigning(IviSigningInfo? signingInfo, bool injectIntoPlugIns)
     {
         var hasIdentity = signingInfo is not null;
         var isAdHocSigning = signingInfo?.IsAdHocSigning ?? false;
@@ -92,7 +92,7 @@ internal class IviRootCommandProcessor
         if (!await _codesigningManager.RemoveSignatureAsync())
             CriticalError("Unable to remove signature from one or more binaries.");
         
-        await _injectionManager.InsertLoadCommandsAsync();
+        await _injectionManager.InsertLoadCommandsAsync(injectIntoPlugIns);
 
         if (hasIdentity)
         {
@@ -119,7 +119,7 @@ internal class IviRootCommandProcessor
         _codesigningManager.UpdateWithPackage(packageInfo);
         await CheckForEncryptedBinaries(packageInfo);
         
-        await ProcessSigning(parameters.SigningInfo);
+        await ProcessSigning(parameters.SigningInfo, parameters.InjectIntoPlugIns);
 
         if (!_packageManager.CreateAppPackage(
                 parameters.OutputAppPackage,

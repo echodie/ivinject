@@ -11,6 +11,7 @@ internal class IviRootCommandParametersBinder(
     Option<bool> overwriteOutputOption,
     Option<CompressionLevel> compressionLevelOption,
     Option<IEnumerable<FileInfo>> itemsOption,
+    Option<bool> injectIntoPlugInsOption,
     Option<FileInfo> provisioningProfileOption,
     Option<bool> profileBundleIdOption,
     Option<string> codesignIdentityOption,
@@ -35,6 +36,8 @@ internal class IviRootCommandParametersBinder(
         
         var items = 
             parseResult.GetValue(itemsOption);
+        var injectIntoPlugIns =
+            parseResult.GetValue(injectIntoPlugInsOption);
         var provisioningProfile =
             parseResult.GetValue(provisioningProfileOption);
         var profileBundleId =
@@ -105,6 +108,7 @@ internal class IviRootCommandParametersBinder(
             OverwriteOutput = overwriteOutput,
             CompressionLevel = compressionLevel,
             InjectionEntries = items?.Select(item => new IviInjectionEntry(item)) ?? [],
+            InjectIntoPlugIns = injectIntoPlugIns,
             SigningInfo = signingInfo,
             PackagingInfo = packagingInfo
         };
